@@ -5,7 +5,6 @@ import { createContext, useContext, useState, ReactNode } from 'react'
 interface User {
     id: string
     name: string
-    credits: number
     rating: number
 }
 
@@ -15,16 +14,20 @@ interface Skill {
     teacher: string
     teacherId: string
     rating: number
-    cost: number
     category: string
     description: string
+    isTeaching: boolean
 }
 
 interface Session {
+    id: string
     skill: Skill | null
     teacher: User | null
     learner: User
-    status: 'scheduled' | 'completed'
+    status: 'pending' | 'scheduled' | 'in-progress' | 'completed' | 'rejected'
+    meetLink?: string
+    notes?: string
+    timeSlot?: string
     rating?: number
     review?: string
 }
@@ -33,10 +36,9 @@ interface AppState {
     currentUser: User
     skills: Skill[]
     session: Session | null
-    bookSession: (skill: Skill) => void
+    bookSession: (skill: Skill, notes?: string, timeSlot?: string) => void
     completeSession: (rating: number, review: string) => void
     clearSession: () => void
-    updateCredits: (amount: number) => void
 }
 
 const AppContext = createContext<AppState | undefined>(undefined)
@@ -48,9 +50,9 @@ const mockSkills: Skill[] = [
         teacher: 'Sarah Johnson',
         teacherId: 'teacher1',
         rating: 5.0,
-        cost: 10,
         category: 'Development',
-        description: 'Learn React fundamentals in 2 hours'
+        description: 'Learn React fundamentals in 2 hours',
+        isTeaching: true
     },
     {
         id: 2,
@@ -58,9 +60,9 @@ const mockSkills: Skill[] = [
         teacher: 'Mike Chen',
         teacherId: 'teacher2',
         rating: 4.8,
-        cost: 10,
         category: 'Design',
-        description: 'Master UI design basics'
+        description: 'Master UI design basics',
+        isTeaching: true
     },
     {
         id: 3,
@@ -68,39 +70,39 @@ const mockSkills: Skill[] = [
         teacher: 'Emma Wilson',
         teacherId: 'teacher3',
         rating: 4.9,
-        cost: 10,
         category: 'Development',
-        description: 'Start coding with Python'
+        description: 'Start coding with Python',
+        isTeaching: true
     },
     {
         id: 4,
-        name: 'Digital Marketing 101',
+        name: 'Need help with Calculus',
         teacher: 'Alex Kim',
         teacherId: 'teacher4',
         rating: 4.7,
-        cost: 10,
-        category: 'Marketing',
-        description: 'Learn marketing fundamentals'
+        category: 'Math',
+        description: 'Struggling with integrals and derivatives',
+        isTeaching: false
     },
     {
         id: 5,
-        name: 'Spanish Conversation',
+        name: 'Want to learn Piano',
         teacher: 'Maria Garcia',
         teacherId: 'teacher5',
         rating: 5.0,
-        cost: 10,
-        category: 'Languages',
-        description: 'Practice conversational Spanish'
+        category: 'Music',
+        description: 'Looking for someone to teach me basic piano',
+        isTeaching: false
     },
     {
         id: 6,
-        name: 'Photography Basics',
+        name: 'History Tutor Needed',
         teacher: 'James Brown',
         teacherId: 'teacher6',
         rating: 4.6,
-        cost: 10,
-        category: 'Creative',
-        description: 'Master camera settings and composition'
+        category: 'History',
+        description: 'Need help preparing for midterms',
+        isTeaching: false
     }
 ]
 
@@ -108,36 +110,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [currentUser, setCurrentUser] = useState<User>({
         id: 'user1',
         name: 'You',
-        credits: 10,
         rating: 4.5
     })
 
     const [session, setSession] = useState<Session | null>(null)
 
-    const bookSession = (skill: Skill) => {
+    const bookSession = (skill: Skill, notes: string = '', timeSlot: string = 'Today, 2:00 PM') => {
         const teacher: User = {
             id: skill.teacherId,
             name: skill.teacher,
-            credits: 0,
             rating: skill.rating
         }
 
+        const meetId = Math.random().toString(36).substring(7)
+
         setSession({
+            id: Math.random().toString(36).substring(7),
             skill,
             teacher,
             learner: currentUser,
-            status: 'scheduled'
+            status: 'scheduled',
+            meetLink: `https://meet.google.com/${meetId}`,
+            notes,
+            timeSlot
         })
     }
 
     const completeSession = (rating: number, review: string) => {
         if (!session) return
-
-        // Transfer credits
-        setCurrentUser(prev => ({
-            ...prev,
-            credits: prev.credits - (session.skill?.cost || 0)
-        }))
 
         // Update session
         setSession(prev => prev ? {
@@ -152,13 +152,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSession(null)
     }
 
-    const updateCredits = (amount: number) => {
-        setCurrentUser(prev => ({
-            ...prev,
-            credits: prev.credits + amount
-        }))
-    }
-
     return (
         <AppContext.Provider
             value={{
@@ -167,8 +160,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 session,
                 bookSession,
                 completeSession,
-                clearSession,
-                updateCredits
+                clearSession
             }}
         >
             {children}
